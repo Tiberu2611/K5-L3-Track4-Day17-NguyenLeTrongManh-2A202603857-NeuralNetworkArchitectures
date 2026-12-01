@@ -21,7 +21,7 @@ TOLERANCE = 0.003
 INTEGER = r"-?(?:0|[1-9][0-9]*)"
 NUMBER = r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?"
 SUFFIX = rf"(?:-aug(?P<augment>{INTEGER}))?(?:-ep(?P<epochs>{INTEGER}))?(?:-lr(?P<lr>{NUMBER}))?"
-CNN_CONFIG = re.compile(rf"w(?P<width>[1-9][0-9]*)-(?P<head>flatten|gap)(?P<bn>-bn)?(?:-drop(?P<dropout>{NUMBER}))?{SUFFIX}")
+CNN_CONFIG = re.compile(rf"w(?P<width>[1-9][0-9]*)-(?P<head>flatten|gap)(?P<bn>-bn)?(?:-drop(?P<dropout>{NUMBER}))?(?:-d(?P<depth>[12]))?{SUFFIX}")
 OTHER_CONFIG = re.compile(rf"default{SUFFIX}")
 
 
@@ -85,7 +85,8 @@ def is_single_change(model, config):
         return config == "default"
     knobs = CNN_CONFIG.fullmatch(config)
     changes = (knobs["width"] != "8", knobs["head"] != "flatten",
-               knobs["bn"], knobs["dropout"], knobs["augment"], knobs["epochs"], knobs["lr"])
+               knobs["bn"], knobs["dropout"], knobs["depth"] not in (None, "2"),
+               knobs["augment"], knobs["epochs"], knobs["lr"])
     return sum(bool(value) for value in changes) == 1
 
 
@@ -132,7 +133,7 @@ def rerun(row, out):
     options = pattern.fullmatch(row["config"]).groupdict()
     if options.get("bn"):
         cmd.append("--bn")
-    for field in ("width", "head", "dropout", "augment", "lr"):
+    for field in ("width", "head", "dropout", "depth", "augment", "lr"):
         if options.get(field) is not None:
             cmd += ["--" + field, options[field]]
     process = subprocess.run(cmd, cwd=HERE, capture_output=True, encoding="utf-8", errors="replace")

@@ -135,6 +135,31 @@ Sau khi đo riêng LSTM và augmentation, bạn có thể thử ghép bằng `py
 
 Chạy lại cấu hình đã chọn ở seed 1 và 2. So kết quả qua ba seed với CNN gốc, ghi trung bình và độ lệch chuẩn. Khi giải thích kết quả, xem cả số tham số, độ trễ dự đoán và thời gian huấn luyện.
 
+### Biến thể CNN nhỏ với một tầng convolution
+
+`--depth 1` dùng một conv 3×3 với 8 kênh, ReLU, max pooling 4×4 rồi lớp phân loại
+`392 → 10`. Mô hình có 4.010 tham số, giảm 55,9% so với CNN gốc hai tầng conv
+(9.098 tham số). Mặc định `--depth 2` giữ cấu hình baseline của bài lab.
+
+```bash
+python train.py --model cnn --depth 1 --seed 0
+python train.py --model cnn --depth 1 --augment 2 --seed 0
+```
+
+So `val_acc`, `val_shift4` và `p95_ms` trước khi chọn bản nhỏ. Tên cấu hình có hậu tố
+`-d1`; `verify.py` nhận diện hậu tố này để train lại đúng kiến trúc.
+
+Bản nhỏ cân bằng hơn đã được thử với 12 kênh, augmentation ±2 pixel và 8 epoch:
+
+```bash
+python train.py --model cnn --width 12 --depth 1 --augment 2 --epochs 8 --seed 0
+```
+
+Cấu hình `w12-flatten-d1-aug2-ep8` có 6.010 tham số, giảm 33,9% so với CNN gốc;
+số tầng có trọng số giảm từ hai conv và một Linear xuống một conv và một Linear.
+Thời gian train có thể dài hơn vì tăng số epoch. Xem `report.md` để so độ chính xác,
+khả năng chịu dịch ảnh và độ trễ qua ba seed trước khi quyết định sử dụng.
+
 ## Bước 4 · Diffusion (tùy chọn, điểm cộng)
 
 U-Net dùng self-attention, nên hoàn thành TODO-A `attention()` trong `tinyarch/attention.py` trước. Sau đó làm TODO-D1 `q_sample()` và TODO-D2 `diffusion_loss()` trong `tinyarch/diffusion.py`.

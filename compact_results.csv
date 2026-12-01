@@ -1,0 +1,5 @@
+model,config,family,seed,permute,n_train,epochs,params,val_acc,val_shift4,test_acc,shift2_acc,shift4_acc,train_s,p50_ms,p95_ms,device,torch
+compact_cnn,default-aug2-ep8,CNN,0,0,55000,8,3370,0.9812,0.9214,0.9867,0.9798,0.9331,64.7,0.531,0.64,cpu,2.15.0+cpu
+cnn_1k,default-aug2-ep8,CNN,0,0,55000,8,990,0.9586,0.8462,0.9648,0.9552,0.8697,50.4,0.389,0.463,cpu,2.15.0+cpu
+single_conv,default-aug2-ep8,CNN,0,0,55000,8,820,0.9124,0.8734,0.917,0.9165,0.8886,41.7,0.923,1.873,cpu,2.15.0+cpu
+one_weight,default-aug2-ep8,CNN,0,0,55000,8,1,0.1666,0.167,0.178,0.1744,0.1665,58.5,0.819,1.185,cpu,2.15.0+cpu

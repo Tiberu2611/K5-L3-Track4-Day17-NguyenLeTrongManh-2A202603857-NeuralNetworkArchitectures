@@ -49,6 +49,7 @@ def config_name(a):
         c = f"w{a.width}-{a.head}"
         if a.bn: c += "-bn"
         if a.dropout: c += f"-drop{a.dropout:g}"
+        if a.depth != 2: c += f"-d{a.depth}"
     if a.augment: c += f"-aug{a.augment}"
     if a.epochs != 2: c += f"-ep{a.epochs}"
     if a.lr is not None: c += f"-lr{a.lr:g}"
@@ -93,6 +94,8 @@ def main():
     ap.add_argument("--lr", type=float, default=None, help="mặc định: 0.1 cho raw_mlp (SGD), 3e-3 cho model khác (AdamW)")
     # núm vặn của CNN (Bước 3); model khác bỏ qua
     ap.add_argument("--width", type=int, default=8)
+    ap.add_argument("--depth", type=int, choices=[1, 2], default=2,
+                    help="số tầng conv: 1 cho CNN nhỏ, 2 cho baseline")
     ap.add_argument("--head", choices=["flatten", "gap"], default="flatten")
     ap.add_argument("--bn", action="store_true")
     ap.add_argument("--dropout", type=float, default=0.0)
@@ -101,8 +104,8 @@ def main():
     ap.add_argument("--out", default="results.csv")
     ap.add_argument("--data", default="data")
     a = ap.parse_args()
-    if a.model != "cnn" and (a.width != 8 or a.head != "flatten" or a.bn or a.dropout):
-        ap.error(f"--width/--head/--bn/--dropout chỉ dành cho --model cnn (bạn chọn {a.model})")
+    if a.model != "cnn" and (a.width != 8 or a.depth != 2 or a.head != "flatten" or a.bn or a.dropout):
+        ap.error(f"--width/--depth/--head/--bn/--dropout chỉ dành cho --model cnn (bạn chọn {a.model})")
     if a.model == "raw_mlp" and a.augment:
         ap.error("raw_mlp là mốc Bước 1; --augment dùng cho các model ở Bước 3")
     if a.permute and a.augment:
@@ -114,7 +117,7 @@ def main():
     perm = fixed_permutation()
     tf = (lambda x: permute_pixels(x, perm)) if a.permute else (lambda x: x)
 
-    knobs = dict(width=a.width, head=a.head, bn=a.bn, dropout=a.dropout)
+    knobs = dict(width=a.width, head=a.head, bn=a.bn, dropout=a.dropout, depth=a.depth)
     model = MODELS[a.model](**knobs)
     config = config_name(a)
     aug = (lambda x: random_shift(x, a.augment)) if a.augment else (lambda x: x)

@@ -4,7 +4,7 @@ import torch
 import torch.nn.functional as F
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from tinyarch.raw import RawMLP, cross_entropy, sgd_step
-from tinyarch.conv import conv2d, CNN
+from tinyarch.conv import conv2d, CNN, MyConv2d
 from tinyarch.data import random_shift, MEAN, STD
 
 BG = (0 - MEAN) / STD
@@ -91,6 +91,20 @@ def test_3_random_shift():
     assert all(abs(r - 12) <= 2 and abs(c - 12) <= 2 for r, c in pos), "dịch quá max_px"
     assert not (out == 0).any(), "phần lộ ra phải là màu nền (BG = (0 - MEAN) / STD), không phải 0"
     assert torch.allclose((out > 1).sum((1, 2, 3)).float(), torch.full((64,), 16.0)), "ô sáng bị cắt mất hoặc nhân đôi"
+
+
+def test_2_lightweight_cnn():
+    baseline = CNN()
+    small = CNN(depth=1)
+    assert sum(isinstance(m, MyConv2d) for m in baseline.modules()) == 2
+    assert sum(isinstance(m, MyConv2d) for m in small.modules()) == 1
+    assert sum(p.numel() for p in small.parameters()) < sum(p.numel() for p in baseline.parameters())
+    for head in ("flatten", "gap"):
+        model = CNN(depth=1, head=head, bn=True, dropout=0.1)
+        logits = model(torch.randn(3, 1, 28, 28))
+        assert logits.shape == (3, 10)
+        F.cross_entropy(logits, torch.tensor([0, 1, 2])).backward()
+        assert all(p.grad is not None and torch.isfinite(p.grad).all() for p in model.parameters())
 
 
 if __name__ == "__main__":

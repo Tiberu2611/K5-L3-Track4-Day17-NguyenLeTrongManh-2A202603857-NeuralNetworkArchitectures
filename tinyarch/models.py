@@ -6,6 +6,7 @@ Image models read x as 1x28x28. Sequence models read the image row by row: 28 st
 """
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 from .attention import TransformerBlock
 from .mamba import MambaBlock
 from .raw import RawMLP
@@ -96,7 +97,61 @@ class RowTransformer(nn.Module):
         return self.head(self.norm(self.blocks(self.inp(rows(x)) + self.pos)).mean(1))
 
 
+class CompactCNN(nn.Sequential):
+    """Một conv 7×7 tạo bản đồ 13×13 trước khi pooling."""
+    def __init__(self, channels=16, pool_stride=3):
+        grid = (13 - 4) // pool_stride + 1
+        super().__init__(
+            nn.Conv2d(1, channels, kernel_size=7, stride=2, padding=2),
+            nn.ReLU(),
+            nn.MaxPool2d(kernel_size=4, stride=pool_stride),
+            nn.Flatten(),
+            nn.Linear(channels * grid * grid, 10),
+        )
+
+
+class SingleConvCNN(nn.Module):
+    """One learned digit template per class; take its strongest spatial response."""
+    def __init__(self):
+        super().__init__()
+        self.conv = nn.Conv2d(1, 10, kernel_size=9)
+
+    def forward(self, x):
+        x = F.avg_pool2d(x, 2)             # 28×28 -> 14×14
+        return self.conv(x).amax((-2, -1))  # (B, 10, 6, 6) -> (B, 10)
+
+
+class OneWeightCNN(nn.Module):
+    """A learned ink gain and a fixed seven-segment digit decoder."""
+    def __init__(self):
+        super().__init__()
+        self.conv = nn.Conv2d(1, 1, 1, bias=False)
+        nn.init.ones_(self.conv.weight)
+        # Bits from least significant: top, upper right, lower right, bottom,
+        # lower left, upper left, middle (standard seven-segment notation).
+        self.register_buffer("digit_masks", torch.tensor(
+            [63, 6, 91, 79, 102, 109, 125, 7, 127, 111], dtype=torch.uint8))
+
+    def forward(self, x):
+        from .data import MEAN, STD
+        grid = F.adaptive_avg_pool2d(x * STD + MEAN, (7, 5))
+        ink = self.conv(grid).squeeze(1)
+        segments = torch.stack([
+            ink[:, 0:2, 1:4].amax((1, 2)), ink[:, 1:3, 3:5].amax((1, 2)),
+            ink[:, 4:6, 3:5].amax((1, 2)), ink[:, 5:7, 1:4].amax((1, 2)),
+            ink[:, 4:6, 0:2].amax((1, 2)), ink[:, 1:3, 0:2].amax((1, 2)),
+            ink[:, 3, 1:4].amax(1),
+        ], dim=1)
+        bits = torch.arange(7, device=x.device, dtype=torch.uint8)
+        templates = ((self.digit_masks[:, None] >> bits) & 1).to(x.dtype)
+        return -(segments[:, None] - templates).square().sum(-1)
+
+
 MODELS = {
+    "one_weight": lambda **k: OneWeightCNN(),
+    "single_conv": lambda **k: SingleConvCNN(),
+    "cnn_1k": lambda **k: CompactCNN(channels=7, pool_stride=4),
+    "compact_cnn": lambda **k: CompactCNN(),
     "raw_mlp": lambda **k: RawMLP(),
     "cnn": lambda **k: CNN(**k),
     "cnn_attn": lambda **k: CNNAttention(),
@@ -108,9 +163,9 @@ MODELS = {
     "row_tf": lambda **k: RowTransformer(),
 }
 
-FAMILY = {"raw_mlp": "MLP", "cnn": "CNN", "cnn_attn": "CNN+attention", "vit": "Transformer",
+FAMILY = {"raw_mlp": "MLP", "cnn": "CNN", "compact_cnn": "CNN", "cnn_1k": "CNN", "cnn_attn": "CNN+attention", "vit": "Transformer",
           "rnn": "recurrence", "lstm": "recurrence", "gru": "recurrence", "mamba": "state-space",
-          "row_tf": "Transformer"}
+          "row_tf": "Transformer", "single_conv": "CNN", "one_weight": "CNN"}
 
 
 def n_params(m):
