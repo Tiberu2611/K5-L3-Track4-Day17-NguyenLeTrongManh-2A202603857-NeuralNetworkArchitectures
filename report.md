@@ -61,6 +61,21 @@ python train.py --model cnn --width 12 --depth 1 --augment 2 --epochs 8 --seed 0
 
 Phép thử dịch ảnh chưa cho biết mô hình sẽ đọc tốt đến đâu khi chữ bị xoay, bị cắt mất nét hoặc có kiểu viết khác MNIST. Thời gian huấn luyện của bản nhẹ cũng cần đọc riêng theo từng lượt. Ở seed 2, máy bị gián đoạn nên CSV ghi `train_s = 17787.6` s. Hai lượt chạy liền mạch mất 109.7 và 115.8 giây.
 
+## Thử giảm tiếp số tham số
+
+Bốn mô hình dưới đây cùng học trên 55.000 ảnh trong 8 epoch, với seed 0 và mức dịch ảnh huấn luyện ±2 pixel. Phần định nghĩa nằm trong [tinyarch/models.py](tinyarch/models.py). Các số đo gốc nằm trong [compact_results.csv](compact_results.csv).
+
+| Mô hình | Tham số học được | Val (%) | Val dịch 4 pixel (%) | Test (%) | p95 CPU (ms) |
+|---|---:|---:|---:|---:|---:|
+| `compact_cnn` | 3.370 | 98.12 | 92.14 | 98.67 | 0.640 |
+| `cnn_1k` | 990 | 95.86 | 84.62 | 96.48 | 0.463 |
+| `single_conv` | 820 | 91.24 | 87.34 | 91.70 | 1.873 |
+| `one_weight` | 1 | 16.66 | 16.70 | 17.80 | 1.185 |
+
+Trong bốn bản, chỉ `compact_cnn` vượt ngưỡng val 97,68% của bài. Ở cùng seed 0, nó cũng nhận đúng 92,14% ảnh val dịch 4 pixel, cao hơn mức 90,64% của cấu hình đã chọn ở mục 3. Đây là ứng viên đáng thử tiếp ở seed 1 và 2 trước khi so sánh kết quả trung bình.
+
+Nếu giới hạn là 1.000 tham số, `cnn_1k` đạt độ chính xác test cao nhất trong ba bản đủ nhỏ. Bỏ lớp Linear ở `single_conv` giúp giảm thêm 170 tham số, nhưng độ chính xác test giảm 4,78 điểm phần trăm. Ở cực hạn, `one_weight` chỉ học một hệ số điều chỉnh độ đậm của nét và dùng 10 mẫu chữ số bảy đoạn cố định để phân loại. Kết quả 17,80% test cho thấy giới hạn của cách đọc chữ viết tay này.
+
 ## Phụ lục bonus diffusion
 
 Phần sinh ảnh dùng U-Net có 349.633 tham số. Với cấu hình CPU trong README, mô hình học 3 epoch trên 20.000 ảnh, dùng seed 0 và T=200. Lượt huấn luyện mất 749.2 giây, loss cuối là 0.0445. Để so thời gian sinh ảnh, cả ba lượt đều dùng DDIM với eta=1, cùng seed khởi đầu và mỗi lần sinh 64 ảnh. Số đo chi tiết nằm trong `diffusion.csv`.
